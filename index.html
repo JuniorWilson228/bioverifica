@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Leitor de Código de Barras</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #e8f5e9;
+      color: #2e7d32;
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      background-color: #1b5e20;
+      color: white;
+      padding: 15px;
+      border-radius: 10px;
+    }
+
+    input, button {
+      padding: 10px;
+      font-size: 16px;
+      margin: 10px;
+      border-radius: 8px;
+    }
+
+    button {
+      background-color: #388e3c;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #2e7d32;
+    }
+
+    #video-container {
+      margin: 20px auto;
+      max-width: auto;
+      display: none;
+    }
+
+    #video {
+      width: 100%;
+      border-radius: 10px;
+    }
+
+    .info img {
+        width: 50%;
+     max-width: 90%;
+      border-radius: 10px;
+    }
+
+    .sugestoes {
+      display: flex;
+     width: 100%;
+    
+   
+    }
+
+    .sugestao {
+      background: #ffffff;
+      border-radius: 10px;
+      padding: 10px;
+     
+      width:100%;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .sugestao img {
+      width:100%;
+      height: 100%;
+      border-radius: 8px;
+    }
+
+    #statusMensagem {
+      margin-top: 15px;
+      font-style: italic;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Escaneie o Código de Barras</h1>
+
+  <input type="text" id="codigoInput" placeholder="Digite o código ou nome do produto">
+  <br>
+  <button onclick="buscarProduto()">Buscar</button>
+  <button onclick="iniciarScanner()">📷 Usar Câmera</button>
+  <button onclick="pararScanner()" id="btnParar" style="display:none;">❌ Desligar Câmera</button>
+
+  <div id="video-container">
+    <video id="video" autoplay muted playsinline></video>
+  </div>
+
+  <div id="statusMensagem"></div>
+  <div class="info" id="infoProduto"></div>
+
+<script>
+const produtos = [
+  {
+    codigo: "7891000241231",
+    nome: "Biscoito Óreo",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/2e504613d79e917cb4787fdb8332606c/9.png?token=MraUHFZrqF3gMDYgogNN-CTPT0fPqtCCD4V7NdHlk7Vu8ayRkeQzJvQVrv5pg6ZHtk1xnx8G3UDETAqVWjiysW8j5n7E6cCroPYG7BsbEbExYY8qcGk65OEklk1bVHnJ3GhNojkPDK6HBu-_1RmcR2vFN3zyPWdyJl1GBQ9fqIg6FFmLFPBy3ngD9wi6lkuqdJJq5EY6mmAFgdE0fh_9XPQN9uRJOp_UQ0ZAAUWn9O8=",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "https://u1..om/uploads/padlet-uploads-usc1//9fa43d417b4388cce48b25306e4d6c35/9_1_.png?token=MraUHFZrqF3gMDYgogNN-CTPT0fPqtCCD4V7NdHlk7Vu8ayRkeQzJvQVrv5pg6ZHtk1xnx8G3UDETAqVWjiysW8j5n7E6cCroPYG7BsbEbExYY8qcGk65OEklk1bVHnJwEyvuNo4is5pahz3JCMApl-05vZfknGT-icALn2-YLg3Mmq0ERMBwFyJUpvjK5A164dAkjC-_VpNDjALf_sspPnNE3KPnKZHH0QdQXfmq7Gp9fcd6VZB0p6C6gXI772A",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  
+  {
+    codigo: "7896022201890",
+    nome: "Macarrão instantâneo sabor galinha - Renata",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/92968bea0254537c6edf27ee76dba091/12.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyKkclCIv78KcHitnOgtIhepa-epOKGNeT54ggiVaaBRAZvU1o2HAmDZCQTUKQB55w1PVx3zp5B6X_xMdQxGUIFpsdHf5LtA4OQzPBVtTXuA63hg2VDMWtL7GuFUSe9gQe",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+   
+  },
+
+{
+    codigo: "7896002360234",
+    nome: "Pullman - Bisnaguito Tradicional",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/18b108eedbebe763cfa6b19b2ed96b2b/10.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyjtXHdeAwWBZHKUo8Lc_zhpklsvRU6RW4pRFWBtDMKShYm_KNx5f8qEF3k2DrFwnDTvm6m1Z-HHhrg5Z3rvcU7UgF3IODCgipP8hZzrlm6M4G2BtwWNvr3b6Q47lQ3Fsn",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/6464b61e9f6531c20c01078197ac6d5d/13_1_.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLygeQYELaiKmkkhqB1CCd7NnF5efB0HdaBym2w8qYjBKGxihdu5Q9mz3gqh0Z81cqf2Gl2gjfXHk1ZA697EZ5BcOLXLL19SdyUVuE6DdWGkCDtNrDMVi0Qk5ulGoPDuxVr",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  
+  {
+    codigo: "7891079000229",
+    nome: "Macarrão instantâneo sabor galinha - Nissin",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/e0547cff5f8dad320d7562ff03782718/11.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyEW8SR2LamKX1iZl3FBT3J7kY2N-9r26qdfeJfC-SdaZpVqpBNLU3WyVKfNJs2VwtkrTfXsqWu52UcDFBuF3udqX_HPFjr1-ocF_MIoyicn7ojQPHt5I_nYKAxQFQKv3n",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7896058259100",
+    nome: "Biscoito maizena - Triunfo",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/c8df4cdebb4e90409fae7c702e7cc971/14.png?token=SkD8Gmn4WCPib3vWrO4tIjtf0YxXZqRK2w4PLcY5p-THsdsiBPRLuFUkYrnlkDEWKbz-hUVf1fPkeNay4TzHQIH808SfmNP9mW2hUJjWHAQhJ2U22-D-pcJyi_rAtIOTq2weqAKYhMcaWE6PGAofn2ElzqHjHeWAL_Ak8GR3jEXguqLwny6PK3DdwgWWJLbk01dtrQ8Cf0-T-Xhksn9g9oEL9dGGH_zx6yiqGOgso8A=",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7896003748520",
+    nome: "Biscoito maisena - Marilan",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/700354cd80a6f44e8db65019e405143f/13.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyXwNHBmgzhKjEmTB1v_URePX5TDOIRdNVAZjlM2gvqYrFzjyCE-wtqqDW5F5LxjY8wtwulXdlX_YPVP7s-Pze_n_8ZMlGgcK6xA-CAqOWFO_T8eiKkqLqqqS8pxMSxfq3",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "07891164007164",
+    nome: "Presunto Cozido - Aurora",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/b65234d69aeef35e8ff89b9edcbaa27c/15.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLybg4kFucC2tjg4vDh-VwoMd4Ipsm1KYgEt-hbGxg1tXerMNg1zYRYurEFHkLApJUkMs6Wfp4I9VNcgRUvF-pv76AAMHw0TENijm-E2ChkbGvVq1IxAZFdKnYK-Tv4noa_",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7891203050397",
+    nome: "Bolo pronto sabor chocolate - Panco",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/d56e70a8312ce2b707e6b07a4780b607/16.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLy5fYZTQ836xV0am-Aa8lvb7Hu8Igy2_7ifGw3OrEL4_1bQbNSvk7FeszNv4F0UlUuRY5MkSwwseVVbjmpJKpk_5O8SGvn4ViLpWn-H3njHKEUmKEwEKcBkh7H70Bw2OS8",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+
+  {
+    codigo: "078966002362436",
+    nome: "Bolo pronto Ana Maria - sabor chocolate",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/b46e5ccfd1fe09a8ca1f135784becd16/17.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLykOxMDO2QZ7BRDFikzyq5BwWVxmLCD_GNbzd9UOLkEm55yqsjILAUZlb2okGAzly0VwOtX2kvneaMPHMDKydZEXtKOi2rM4Btcx513k0zzjDATm1vKQ461alpV_NE5MLB",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7898215151807",
+    nome: "Bebida láctea Pirakids - sabor chocolate",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/ead54e52f62c016cd9f3974edd417f8e/18.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyKKdUt_nyion9cPT-Dby6kIkw1sWyW7ag7YzqXo8Lk87OsNMZL8xOGKFRagPimd6XQLACCgYdUtxxDDp1_OramkjzmkFO2rjJs2wzmTfv3HQmD4eTUATZCCSM_EhNfqwZ",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7891999144461",
+    nome: "Requeijão (lala group) - Vigor",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/876d4e513b6b01ed730c6fb67d72592f/19.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyW1lfSqvcGDt0k3MUNcGtaM98IQFhNjhGzkRRdst04qciNyheRqC2aJg37s42KWOwxYZn-vDXdJBmdfH936dh4Ig_scgEv1NXxlm3bptuYk5kLaaPZNrLOTzRKtlMkYEP",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "789605840016",
+    nome: "Requeijão (Lactalis) - Itambé",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/988b65b2137215459da8b5ac04835565/20.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLy502bjiF9xPsWh0_kqSAHCz8PAVuz-4CEhx5BaPqVaDMJFI3tTeJlNNdwXkAtGsfJNfzpSIkYk3XinTIpLsSF7foLoZ6sejzf63oBjDiCcQ8I8yn_27w5T8R1gZBQUXfE",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7893000023994",
+    nome: "Linguiça Siuína - Sadia (BRF)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/e61a550b77f9d4f3f3e56d043ab82a15/21.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyW_KOQu_j5FOOTIUpB46ZfRuN2pugTVwVfJmo3h8cqGmNs6m6SmzjNBQ_iXM6DvvdoYeJe7uuHk2ELOkTu8_i3mFpMhTmonOl3RB7AcciSF5-MJvSLyd4hEOWoR0b9-ni",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7894904084227",
+    nome: "Linguinça Suína - Seara (JBS)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/4faffe2f5d71c2938e3ff1880274325f/22.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyojQ78qyjbELMtzqpeX_rU--mZVxlH15iFVU1VKyA2nzMd-SCy13VQ1SL7wjSbHSVNyqGAPEd7ploMKPgv8pKAs5RNDaQilFrCyJhchFAOMWDMN0JupTLs4kt03AtoVby",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "07891515974510",
+    nome: "Mortadela - Perdigão (BRF)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/3ae1cfa23fdacef5468c629334a1feb3/23.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyxwnBfJHa2GCv5RSU9XDV6RYOoSAQN1nAJopg7F7EtLJupM3RFvr_8FTDLGcXg66cspakoMJkUF0DK43U4zBcFvGte3hMgSyHCGyEwp5MCMdaNzuNdsaN2mKZUtu96gfW",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "07894904729173",
+    nome: "Mortadela - Seara (JBS)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/f47a6ec80c90938899d4caa92d86fb62/24.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyIZZWJlByIIcvMeLwlq5C4gM7a6EeSDnIJsuXnAQOxX8loKjb-gG5uzsoI7-cyaisnJ2t6QNwz8anBJMPWcNCvEMrtck3tIWr3NOqLt-HyI6u8__njogh8lPFsBxQANgR",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7893000290921",
+    nome: "Salsicha - Sadia (BRF)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/6214c560644159fc2930c544ac469f9f/25.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLy3xEUbUh8mbBLsMUs2Nl-hE-7cZ_z4yFOk8vLSMh9c1SLkavGbrAaU60CtGhdcPVfn8nRaMfokfeOBKpMWBlUwM0deqkHsS7awPSXsL-KKJFvORRI5zcVR0ZDatEGKe7Y",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7891515510343",
+    nome: "Salsicha - Perdigão (BRF)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/fd06d7da3a62b7b100f7765e9a3f5117/26.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLy5c-ILkW1VUxfOQu2cim0smxQIPqRhGNWIMMwbGuROrIShEzOr4hIPsicX3tTz4tKoNWwBLv5a8gLUr-kXP19X08lEBko3dztSYqaEKahRNiNo-7wSjWjv9_mmLZA-kDx",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7891164005412",
+    nome: "Salsicha - Aurora (BRF)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/05415ddd63b52bb0339926fcbbdca017/27.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyrVGwPaCFGP8rK6kvegIuubTxPzju5SvQN7CB7mVbocxM9IXJBxztBvMz1IdM9YLtkDbjAkk0oN6cA5dR6Kr8eKOUIRk_DQO7AmG-xYuN8IwQMJuONZV7iG54UA--T0ge",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7893000525238",
+    nome: "Hambúrguer de carne bovina - Sadia (BRF)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/81d932884f16ba6f4b1f35d24e94cfa8/28.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyjBYQg_bd5gPOhVVkUh-X048_Lc5ZWdezuyf2j8yqn1418b39AMapzy_ZKIslfrUVF_I9F6i26stMTVjIwiWVVEiwjNBlishn33JvPDo91nlUFm30JpMsqdY9UsfD2HEl",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7891515627201",
+    nome: "Hambúrguer de carne bovina -  Perdigão (BRF)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/457b9d57fb4d7084f813e8e288c69207/29.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyRZPSK8-saNfBvcVC9rFCJEFrHaCR7FAZvMnmkUJ_x7UaLTIndAhBXDmIh68y5NHpBtJIKAqNqjgRrC7zMRqApB2ASE0r7p0YylFhjhJOoRRiCKNp4_SGtNgvIfrkvv8b",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7894904575350",
+    nome: "Hambúrguer de carne bovina -  Seara (JBS)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/2e4b1ab766272072a45c74aebbe195a2/30.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyu-PSY_CXOXL7U1uvVHe1ouZjZqKLudKTo9JFxOluX2jAdlUaQWJrGwN0YeaynMeFKYJmDlJGsOwFV1wJ8bT8JPnozhG2L9idZbYPwaAoHpS7WUILubVznu6_U-_GojBa",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7893000475038",
+    nome: "Empanado de frango (Nugget) -  Sadia (BRF)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/f6b0b8df12655845c9daa263be645b24/31.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyzUvS_cqiZS-6Gn3maNF-vQHH44XCXxpn1F4VZzejsMimGNFinSPLKk-59s0sFf-NoTD-_OcCRZsm7BytxZKnTtvMU4MsR_rnwfWFwPGGnXad966paVBrLF0d6QUiTtgc",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7894904684397",
+    nome: "Empanado de frango (Nugget) -  Seara (JBS)",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/c54b08849a0f484030c4617045232204/32.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLy1yqWcnnSfXEqWMRRMGrc5K8INw0K7h6j0YN_FVGTtAQSSlUIHdb3OFvx-Il2d3CW9DKBd8EK_8vwcYDIBUiaIhbRRhU1e9SJk3sp4Fn6b_QJtp0XJkUXt_5s5EiPkrnT",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+  {
+    codigo: "7891000376842",
+    nome: "Bono - sabor chocolate",
+    imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/6a4663224470ef7dd476c7e92af2fb12/7.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLy9oDy9TDMjvRSBgPAtrwaIfOtkEJrhSme4V8zzBf5aF67Re0TIReZOnhWh3pk8irtjsxZu_wwklN9VH-i3RF5Eg-bmdmn7vGj_3eAdGMaxvE=",
+    agrotoxicos: "Instituto de Defesa do Consumidor (IDEC)",
+    saudaveis: [
+      {
+        nome: "Mais detalhes",
+        imagem: "https://u1.padletusercontent.com/uploads/padlet-uploads-usc1/2499790078/7182b2347f03736299f7d9abaa45cd27/8_1_.png?token=FS8I_kx1jjFFEFfpoUzbecTd2mmFTc9Uxbt3VJgu0HGb3F1ELe_lzkNPz1gxBLq_A3kmOUy1TKvT535dSafbWXec9ODEZ_clAn8Z7Yqx7MKvsVmysuKK79M_FzDELSLyTJtXiDOBt61DO-ucBGyaGG6gWFe8RY5rI86cX6JDMUgZ8ghdCUyPWhAceBc0DQwFuU9EjKI18ptQke90l0VBxHHz6PiOY8jNQoazGBihp2OkstzlxjWpy6GjlTKce2JX",
+        preco: "Tem Veneno Nesse Pacote",
+        
+      }
+    ]
+  },
+     
+
+
+
+];
+
+
+function buscarProduto(valor = null) {
+  const entrada = valor || document.getElementById("codigoInput").value.trim().toLowerCase();
+  const infoDiv = document.getElementById("infoProduto");
+  const statusDiv = document.getElementById("statusMensagem");
+
+  if (!entrada) {
+    infoDiv.innerHTML = `<p>❌ Digite um código ou nome de produto.</p>`;
+    return;
+  }
+
+  const produto = produtos.find(p =>
+    p.codigo === entrada || p.nome.toLowerCase().includes(entrada)
+  );
+
+  if (produto) {
+    statusDiv.innerText = "";
+    infoDiv.innerHTML = `
+      <img src="${produto.imagem}" alt="${produto.nome}">
+      <h2>${produto.nome}</h2>
+      <p><strong>Fonte: Tem veneno nesse pacote</strong> ${produto.agrotoxicos}</p>
+      <h3>🍃 Mais detalhes:</h3>
+      <div class="sugestoes">
+        ${produto.saudaveis.map(s => `
+          <div class="sugestao">
+            <img src="${s.imagem}" alt="${s.nome}">
+            <p><strong>${s.nome}</strong></p>
+            <p>💰 ${s.preco}</p>
+         
+          </div>
+        `).join("")}
+      </div>
+    `;
+  } else {
+    infoDiv.innerHTML = `<p>❌ Produto não encontrado.</p>`;
+  }
+}
+
+function iniciarScanner() {
+  const videoContainer = document.getElementById("video-container");
+  const botaoParar = document.getElementById("btnParar");
+  const statusDiv = document.getElementById("statusMensagem");
+
+  Quagga.init({
+    inputStream: {
+      type: "LiveStream",
+      target: document.querySelector("#video"),
+      constraints: {
+        facingMode: "environment"
+      }
+    },
+    decoder: {
+      readers: ["ean_reader", "ean_8_reader", "code_128_reader"]
+    }
+  }, function(err) {
+    if (err) {
+      console.error(err);
+      statusDiv.innerText = "❌ Erro ao acessar a câmera.";
+      return;
+    }
+
+    Quagga.start();
+    videoContainer.style.display = "block";
+    botaoParar.style.display = "inline-block";
+    statusDiv.innerText = "📷 Aponte para o código de barras...";
+  });
+
+  Quagga.onDetected(function(data) {
+    const codigo = data.codeResult.code;
+    Quagga.offDetected(); // evitar múltiplas leituras
+    pararScanner();
+    buscarProduto(codigo);
+  });
+}
+
+function pararScanner() {
+  Quagga.stop();
+  document.getElementById("video-container").style.display = "none";
+  document.getElementById("btnParar").style.display = "none";
+  document.getElementById("statusMensagem").innerText = "";
+}
+</script>
+
+</body>
+</html>
